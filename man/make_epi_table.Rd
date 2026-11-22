@@ -31,5 +31,5 @@ case-person time data. Syntax and output matches the format of ir,
 cc, and cs functions in Stata.
 }
 \examples{
-NEED TO PUT EXAMPLES IN HERE
+print("Hello world!")
 }

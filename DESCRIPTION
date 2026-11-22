@@ -15,4 +15,5 @@ Roxygen: list(markdown = TRUE)
 Depends: 
     R (>= 3.5)
 Imports: 
+    cli,
     stats
