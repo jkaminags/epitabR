@@ -12,10 +12,10 @@
 #' @param conf.level Confidence level for construction of confidence intervals.
 #'  Defaults to 0.95 (95% confidence).
 #'
-#' @returns
 #' @export
 #'
 #' @examples
+#' print("hello world!")
 get_crude_ests <- function(epi_table, type=c("CC", "CI", "IR"),
                            conf.level=0.95) {
   if(type == "CC") get_crude_ests_cc(epi_table, conf.level)

@@ -27,3 +27,4 @@ More to be filled in.
 - Fix documentation for helper functions & other functions
 - Add strata length error check to `epitab`
 - Write test cases
+- Add examples to documented functions

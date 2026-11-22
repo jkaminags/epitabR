@@ -28,7 +28,8 @@ A 2x2 contingency table of case and exposure margins.
 This function takes vectors of case, exposure, and time data to
 produce 2x2 contingency tables for case-control, case-noncase, and
 case-person time data. Syntax and output matches the format of ir,
-cc, and cs functions in Stata.
+cc, and cs functions in Stata. It is generally intented to be used as a
+helper function for the main \code{epitab} function.
 }
 \examples{
 print("Hello world!")
