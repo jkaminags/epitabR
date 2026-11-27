@@ -4,7 +4,7 @@
 #' This function takes vectors of case, exposure, and time data to
 #' produce 2x2 contingency tables for case-control, case-noncase, and
 #' case-person time data. Syntax and output matches the format of ir,
-#' cc, and cs functions in Stata. It is generally intented to be used as a
+#' cc, and cs functions in Stata. It is generally intended to be used as a
 #' helper function for the main `epitab` function.
 #'
 #' @param cases A binary (0/1) numeric vector of either
@@ -21,8 +21,6 @@
 #' @returns A 2x2 contingency table of case and exposure margins.
 #' @export
 #'
-#' @examples
-#' print("Hello world!")
 make_epi_table <- function(cases, exposed, time=NULL,
                            type = c("CI", "CC", "IR")) {
   type <- match.arg(type)
@@ -65,16 +63,46 @@ make_epi_table <- function(cases, exposed, time=NULL,
 }
 
 
-# may also want to create make_table_i function
-# mirroring stata iri/csi functionality -
-# makes table from direct number inputs
-# stata does both the table making AND the summary calculations
-# in the same function - this could be useful
+#' Make a 2x2 Contingency Table
+#'
+#' This function takes cells of a 2x2 table to produce calculation-ready
+#' contingency tables for case-control, case-noncase, and case-person time
+#' data. Syntax and output matches the format of iri, cci, and csi functions
+#' in Stata. It is generally intended to be used as a helper function for the
+#' main `epitabi` function.
+#'
+#' @param a Numeric, exposed cases.
+#' @param b Numeric, unexposed case.
+#' @param c Numeric, exposed controls/non-cases/person-time
+#' @param d Numeric, unexposed controls/non-cases/person-time
+#' @param type Indicates type of contingency table to be made. Use CI
+#'    for cumulative incidence, case-noncase data. Use CC for case-control data.
+#'    Use IR for incidence rate, case + person-time data. If no type is provided,
+#'    the function defaults to CI.
+#'
+#' @returns A 2x2 contingency table of case and exposure margins.
+#' @export
+#'
+make_epi_tablei <- function(a, b, c, d, type = c("CI", "CC", "IR")) {
+  type <- match.arg(type)
+  mat <- matrix(c(a, b, c, d), nrow = 2, byrow = TRUE)
+  colnames(mat) <- c("Exposed", "Unexposed")
 
+  if(type == "IR") {
+    rownames(mat) <- c("Cases", "Person-time")
+    tab <- stats::addmargins(as.table(mat), margin = 2, FUN = list(Total = sum),
+                             quiet = TRUE)
+    return(tab)
+  }
 
-make_epi_tablei <- function(a, b, c, d,
-    type = c("CI", "CC", "IR")) {
+  if(type == "CI") rownames(mat) <- c("Cases", "Noncases")
 
+  if(type == "CC") rownames(mat) <- c("Cases", "Controls")
+
+  tab <- stats::addmargins(as.table(mat),
+                           FUN = list(Total = sum),
+                           quiet = TRUE)
+  tab
 }
 
 

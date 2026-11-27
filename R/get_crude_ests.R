@@ -119,10 +119,10 @@ get_crude_ests_ir <- function(epi_table, conf.level) {
   test_stat <- (x - ev_x0)^2 / var_x0
   p_val <- pchisq(test_stat, df = 1, lower.tail = FALSE)
   if(p_val < 0.0001) {
-    output3 <- sprintf("Test for exposure-outcome association: X^2 = %.4f (p %s)\n",
+    output3 <- sprintf("Test for crude exposure-outcome association: X^2 = %.4f (p %s)\n",
                        test_stat, "< 0.0001")
   } else {
-    output3 <- sprintf("Test for exposure-outcome association: X^2 = %.4f (p = %.4f)\n",
+    output3 <- sprintf("Test for crude exposure-outcome association: X^2 = %.4f (p = %.4f)\n",
                        test_stat, p_val)
   }
   cat(output3)
