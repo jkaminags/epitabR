@@ -7,7 +7,7 @@ Authors@R: c(
     person("Bryan", "Galligan", , "bgalligan@fas.harvard.edu", role = "aut"),
     person("Eduardo", "Ortiz-Panozo", ,"eoritzpanozo@g.harvard.edu", role = "aut")
     )
-Description: What the package does (one paragraph).
+Description: This package calculates common epidemiologic quantities. Supports case-control, case-noncase, and person-time data, corresponding to estimates of odds ratios, cumulative incidence ratio/differences, and incidence rate ratios/differences respectively. Automatically calculates both crude (unstratified) and stratified estimates and performs tests for exposure-disease association and homogeneity of estimates across strata.
 License: MIT + file LICENSE
 Config/roxygen2/version: 8.1.1
 Encoding: UTF-8
@@ -17,3 +17,7 @@ Depends:
 Imports: 
     cli,
     stats
+LazyData: true
+Suggests: 
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3

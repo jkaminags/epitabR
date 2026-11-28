@@ -19,8 +19,6 @@ Defaults to 0.95 (95\% confidence).}
 Takes a 2x2 table with margins generated from \code{make_epi_table} and
 prints calculated crude estimates depending on data type
 (odds ratio for case-control, cumulative incidence difference/ratios for
-case-noncase, incidence rate difference/ratios for case-person-time)
-}
-\examples{
-print("hello world!")
+case-noncase, incidence rate difference/ratios for case-person-time). Meant
+for internal use within \code{epitab} and \code{epitabi} function.
 }

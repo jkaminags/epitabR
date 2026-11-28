@@ -24,7 +24,4 @@ More to be filled in.
 
 ## TODO
 
-- Fix documentation for helper functions & other functions
 - Write test cases
-- Add examples to documented functions
-- add documentation to `make_epi_tablei`

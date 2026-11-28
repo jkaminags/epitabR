@@ -8,7 +8,7 @@ epitab(
   cases,
   exposed,
   time = NULL,
-  by = NULL,
+  strata = NULL,
   type = c("CI", "CC", "IR"),
   conf.level = 0.95
 )
@@ -23,7 +23,7 @@ either a noncase or a control.}
 
 \item{time}{An optional numeric vector of person-time to event.}
 
-\item{by}{An optional numeric/character vector (alternatively, a factor)
+\item{strata}{An optional numeric/character vector (alternatively, a factor)
 indicating the levels to stratify data on for summary estimates.}
 
 \item{type}{Indicates type of contingency table to be made. Use CI
@@ -35,9 +35,6 @@ the function defaults to CI.}
 desired confidence level for calculating confidence intervals.
 If not provided, defaults to 0.95 (95\% confidence).}
 }
-\value{
-Dude who knows
-}
 \description{
 \code{epitab} constructs 2x2 tables and calculates crude and summarised
 estimates of common epidemiological estimates. It handles case-control,
@@ -46,5 +43,12 @@ odds ratios, cumulative incidence differences/ratios, and incidence rate
 differences/ratios.
 }
 \examples{
-print("Hello world!")
+# df_example is a toy dataset for examples only
+epitab(df_example$cases, df_example$exposure,
+      time = df_example$person_time, type = "IR")
+
+## Stratified analysis
+epitab(df_example$cases, df_example$exposure,
+      time = df_example$person_time, strata = df_example$strata,
+      type = "IR")
 }

@@ -37,6 +37,7 @@ make_epi_table <- function(cases, exposed, time=NULL,
     rownames(mat) <- c("Cases", "Person-time")
     tab <- stats::addmargins(as.table(mat), margin = 2, FUN = list(Total = sum),
                  quiet = TRUE)
+    return(tab)
   }
 
   # Factorize cases & exposed to customize output
@@ -46,20 +47,17 @@ make_epi_table <- function(cases, exposed, time=NULL,
   if(type == "CI") {
     cases_f <- factor(cases, levels = c(1, 0),
                       labels = c("Cases", "Noncases"))
-    tab <- stats::addmargins(table(cases_f, exposed_f, dnn = NULL),
-                             FUN = list(Total = sum),
-                             quiet = TRUE)
   }
 
   if(type == "CC") {
     cases_f <- factor(cases, levels = c(1, 0),
                       labels = c("Cases", "Controls"))
-    tab <- stats::addmargins(table(cases_f, exposed_f, dnn = NULL),
-                             FUN = list(Total = sum),
-                             quiet = TRUE)
   }
 
-  return(tab)
+  tab <- stats::addmargins(table(cases_f, exposed_f, dnn = NULL),
+                           FUN = list(Total = sum),
+                           quiet = TRUE)
+  tab
 }
 
 

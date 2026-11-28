@@ -26,7 +26,14 @@
 #' @export
 #'
 #' @examples
-#' print("Hello world!")
+#' # df_example is a toy dataset for examples only
+#' epitab(df_example$cases, df_example$exposure,
+#'       time = df_example$person_time, type = "IR")
+#'
+#' ## Stratified analysis
+#' epitab(df_example$cases, df_example$exposure,
+#'       time = df_example$person_time, strata = df_example$strata,
+#'       type = "IR")
 epitab <- function(cases, exposed, time=NULL, strata=NULL,
                    type = c("CI", "CC", "IR"), conf.level = 0.95) {
   type <- match.arg(type)
@@ -35,7 +42,7 @@ epitab <- function(cases, exposed, time=NULL, strata=NULL,
   if(!is.numeric(cases)) cli::cli_abort(c("Case status must be a numeric 0/1 variable."))
 
   if(!is.numeric(exposed)) cli::cli_abort(c("Exposure status must be a numeric 0/1 variable."))
-  if(!is.null(time) & !is.numeric(time)) cli::cli_abort(c("Person-time must be a numeric variable."))
+  if(!is.null(time) & type == "IR" & !is.numeric(time)) cli::cli_abort(c("Person-time must be a numeric variable."))
 
   # THROW ERROR IF USER SELECTS IR BUT DOESN'T PASS IN A TIME VARIABLE
   if(type=="IR" & is.null(time)) cli::cli_abort(c("A person-time variable must be included for incidence rate table calculations."))
@@ -53,14 +60,20 @@ epitab <- function(cases, exposed, time=NULL, strata=NULL,
                                                         "i" = "There are {length(time)} person-time observations."))
 
   # THROW ERROR IF STRATA ARE NOT THE SAME LENGTH AS CASES/EXPOSED/TIME
-  if(!is.null(strata) &
+  if(!is.null(strata) & !is.null(time) &
      (length(cases) + length(exposed) + length(time) +
       length(strata)) / 4 != length(cases)) cli::cli_abort(c("Cases, exposures, person-time, and strata must have the same number of observations.",
                                                              "i" = "There are {length(cases)} case observations.",
                                                              "i" = "There are {length(exposed)} exposure observations.",
                                                              "i" = "There are {length(time)} person-time observations.",
                                                              "i" = "There are {length(strata)} strata observations."))
-
+  if(!is.null(strata) & is.null(time) &
+     (length(cases) + length(exposed) +
+      length(strata)) / 3 != length(cases)) cli::cli_abort(c("Cases, exposures, person-time, and strata must have the same number of observations.",
+                                                             "i" = "There are {length(cases)} case observations.",
+                                                             "i" = "There are {length(exposed)} exposure observations.",
+                                                             "i" = "There are {length(time)} person-time observations.",
+                                                             "i" = "There are {length(strata)} strata observations."))
 
   # THROW ERROR IF STRATA ARE NOT NUMERIC, CHARACTERS, OR FACTORS
   if(!is.null(strata) & !is.numeric(strata) &
@@ -115,7 +128,7 @@ epitab <- function(cases, exposed, time=NULL, strata=NULL,
 
   # Get crude estimates
   if(is.null(strata)) {
-    get_crude_ests(epi_table, type = type, conf.level = conf.level)
+    res_crude <- get_crude_ests(epi_table, type = type, conf.level = conf.level)
   } else {
   # If strata provided, epi_table is a list of 2x2 tables for each strata.
   # Make full epi_table without stratification for cude analysis
@@ -123,12 +136,15 @@ epitab <- function(cases, exposed, time=NULL, strata=NULL,
                                       df_tab$exposed,
                                       df_tab$time,
                                       type = type)
-    get_crude_ests(epi_table_crude, type = type, conf.level = conf.level)
+    res_crude <- get_crude_ests(epi_table_crude, type = type, conf.level = conf.level)
   }
-
+  cat(res_crude, sep = "")
 
   # calculate stratified estimate
-  if(!is.null(strata)) get_summary_ests(epi_table, type = type, conf.level = conf.level)
+  if(!is.null(strata)) {
+    res_summary <- get_summary_ests(epi_table, type = type, conf.level = conf.level)
+    cat(res_summary, sep = "")
+  }
 }
 
 
@@ -161,21 +177,13 @@ epitab <- function(cases, exposed, time=NULL, strata=NULL,
 #' @param conf.level An optional number between 0 and 1 indicating the
 #'    desired confidence level for calculating confidence intervals.
 #'    If not provided, defaults to 0.95 (95% confidence).
-#'
 #' @export
-#'
 #' @examples
+#' # 30 exposed cases, 20 unexposed cases
+#' # 50 exposed controls, 70 unexposed controls
+#' epitabi(30, 20, 50, 70, type = "CC") # Crude analysis
 #'
-#' ## Crude analysis with no strata
-#' ## There are 30 exposed cases, 20 unexposed cases,
-#' ## 50 exposed controls, and 70 unexposed controls
-#' epitabi(30, 20, 50, 70, type = "CC")
-#'
-#' ## Stratified analysis
-#' ## In strata A there are 10 exposed cases, 13 unexposed cases,
-#' ## 30 exposed controls, and 45 unexposed controls
-#' ## In strata B there are 20 exposed cases, 7 unexposed cases,
-#' ## 20 exposed controls, and 25 unexposed controls
+#' # Stratified analysis
 #' a <- c(10, 20)
 #' b <- c(13, 7)
 #' c <- c(30, 20)
@@ -217,20 +225,21 @@ epitabi <- function(a, b, c, d, strata=NULL,
   # THROW ERROR IF CONFIDENCE LEVEL IS NOT NUMERIC
   if(!is.numeric(conf.level)) cli::cli_abort(c("Confidence level must be a number between 0 and 1."))
 
+  # THROW ERROR IF MISSING DATA IN A, B, C, D, OR STRATA
+  if(anyNA(c(a, b, c, d, strata))) cli::cli_abort(c("There is at least 1 missing value in a, b, c, d, or strata."))
+
   if(length(a) == 1) {
     epi_table <- make_epi_tablei(a, b, c, d, type)
   } else {
     df_tab <- data.frame(a=a, b=b, c=c, d=d, strata=strata)
     epi_table <- by(df_tab, df_tab$strata,
-                    function(df_tab) make_epi_tablei(df_tab$a,
-                                                     df_tab$b,
-                                                     df_tab$c,
-                                                     df_tab$d,
+                    function(df_tab) make_epi_tablei(df_tab$a, df_tab$b,
+                                                     df_tab$c, df_tab$d,
                                                      type = type))
   }
 
   # Print 2x2 table(s)
-  if(is.null(strata)) {
+  if(is.null(strata) || length(strata) == 1) {
     print(epi_table)
     cat(rep("-", times = 79), sep = "")
   } else {
@@ -245,15 +254,19 @@ epitabi <- function(a, b, c, d, strata=NULL,
 
   # Get crude estimates
   if(is.null(strata)) {
-    get_crude_ests(epi_table, type = type, conf.level = conf.level)
+    res_crude <- get_crude_ests(epi_table, type = type, conf.level = conf.level)
   } else {
     # If strata provided, epi_table is a list of 2x2 tables for each strata.
     # Make full epi_table without stratification for cude analysis
     epi_table_crude <- make_epi_tablei(sum(a), sum(b), sum(c), sum(d), type = type)
-    get_crude_ests(epi_table_crude, type = type, conf.level = conf.level)
+    res_crude <- get_crude_ests(epi_table_crude, type = type, conf.level = conf.level)
   }
+  cat(res_crude, sep = "")
   cat("\n")
 
   # calculate stratified estimate
-  if(!is.null(strata)) get_summary_ests(epi_table, type = type, conf.level = conf.level)
+  if(!is.null(strata)) {
+    res_summary <- get_summary_ests(epi_table, type = type, conf.level = conf.level)
+    cat(res_summary, sep = "")
+  }
 }

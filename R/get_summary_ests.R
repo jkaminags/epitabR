@@ -1,12 +1,29 @@
-# also include lapply function
+#' Calculate Summary (Stratified) Epidemiological Estimates
+#'
+#' @description
+#' Takes a list of 2x2 tables generated from `make_epi_table` and
+#' prints calculated stratified estimates depending on data type
+#' (odds ratio for case-control, cumulative incidence difference/ratios for
+#' case-noncase, incidence rate difference/ratios for case-person-time). Meant
+#' for internal use within `epitab` and `epitabi` function.
+#'
+#' @param epi_table_list A list of 2x2 table with margins, from `make_epi_table`
+#' @param type Type of data. CI for case-noncase, CC for case-control,
+#'  IR for case-person-time
+#' @param conf.level Confidence level for construction of confidence intervals.
+#'  Defaults to 0.95 (95% confidence).
+#'
+#' @export
+#'
 get_summary_ests <- function(epi_table_list, type=c("CI", "CC", "IR"),
                              conf.level = 0.95) {
-  if(type == "CI") get_summary_ests_ci(epi_table_list, conf.level)
-  if(type == "CC") get_summary_ests_cc(epi_table_list, conf.level)
-  if(type == "IR") get_summary_ests_ir(epi_table_list, conf.level)
+  if(type == "CI") res <- get_summary_ests_ci(epi_table_list, conf.level)
+  if(type == "CC") res <- get_summary_ests_cc(epi_table_list, conf.level)
+  if(type == "IR") res <- get_summary_ests_ir(epi_table_list, conf.level)
+  res
 }
 
-
+# Internal, does math for case-control math
 get_summary_ests_cc <- function(epi_table_list, conf.level) {
   # Calculate Mantel-Haenszel odds ratio
   len_etl <- length(epi_table_list)
@@ -82,43 +99,42 @@ get_summary_ests_cc <- function(epi_table_list, conf.level) {
   )
 
   # Calculate confidence interval
-  z_val <- qnorm((1-conf.level)/2, lower.tail = FALSE)
+  z_val <- stats::qnorm((1-conf.level)/2, lower.tail = FALSE)
   lower_bound <- exp(log(or_mh) - (z_val * sqrt(var_full)))
   upper_bound <- exp(log(or_mh) + (z_val * sqrt(var_full)))
-  output1 <- sprintf("Mantel-Haenszel summary odds ratio (%.0f%% confidence interval): %.4f (%.4f, %.4f)\n",
-                     (conf.level*100), round(or_mh, 6),
-                     round(lower_bound, 6),
-                     round(upper_bound, 6))
-  cat(output1)
+  output1 <- paste0("Mantel-Haenszel summary odds ratio (", (conf.level*100),
+                    "% confidence interval): ", round(or_mh, 5), " (",
+                    round(lower_bound, 5), ", ", round(upper_bound, 5), ")\n")
 
   # Perform test of significance
   test_stat_assoc <- (x_sum - ev_x0_sum)^2 / var_x0_sum
-  dfs <- len_tl - 1
-  p_val_assoc <- pchisq(test_stat_assoc, df = 1, lower.tail = FALSE)
+  dfs <- len_etl - 1
+  p_val_assoc <- stats::pchisq(test_stat_assoc, df = 1, lower.tail = FALSE)
   if(p_val_assoc < 0.0001) {
-    output2 <- sprintf("Test for summary exposure-outcome association: X^2 = %.4f (p %s with 1 dof)\n",
-                       round(test_stat_assoc, 6), "< 0.0001")
+    output2 <- paste0("Test for summary exposure-outcome association: X^2 = ",
+                      round(test_stat_assoc, 5), " (p < 0.0001 with 1 dof)\n")
   } else {
-    output2 <- sprintf("Test for summary exposure-outcome association: X^2 = %.4f (p = %.4f with 1 dof)\n",
-                       round(test_stat_assoc, 6), round(p_val_assoc, 6))
+    output2 <- paste0("Test for summary exposure-outcome association: X^2 = ",
+                      round(test_stat_assoc, 5), " (p = ", round(p_val_assoc, 5),
+                      " with 1 dof)\n")
   }
-  cat(output2)
 
   # Perform test of homogeneity
   test_stat_hom <- sum((ln_or - log(or_mh))^2 / var_or)
-  p_val_hom <- pchisq(test_stat_hom, df = dfs, lower.tail = FALSE)
+  p_val_hom <- stats::pchisq(test_stat_hom, df = dfs, lower.tail = FALSE)
   if(p_val_hom < 0.0001) {
-    output3 <- sprintf("Test for homogeneity across strata: X^2 = %.4f (p %s with %d dof)\n",
-                       round(test_stat_hom, 6), "< 0.0001", dfs)
+    output3 <- paste0("Test for homogeneity across strata: X^2 = ",
+                      round(test_stat_hom, 5), " (p < 0.0001 with ", dfs,
+                      " dof)\n")
   } else {
-    output3 <- sprintf("Test for homogeneity across strata: X^2 = %.4f (p = %.4f with %d dof)\n",
-                       round(test_stat_hom, 6), round(p_val_hom, 6), dfs)
+    output3 <- paste0("Test for homogeneity across strata: X^2 = ",
+                      round(test_stat_hom, 5), " (p = ", round(p_val_hom, 5),
+                      " with ", dfs, " dof)\n")
   }
-  cat(output3)
-
+  return(c(output1, output2, output3))
 }
 
-
+# Internal, does math for cumulative incidence (case-noncase) data
 get_summary_ests_ci <- function(epi_table_list, conf.level) {
   # get Mantel-Haenszel CI ratio and CID
   len_etl <- length(epi_table_list)
@@ -195,7 +211,7 @@ get_summary_ests_ci <- function(epi_table_list, conf.level) {
   var_cid_full <- (numer_var_cid_1 + numer_var_cid_2) / denom_var_cid^2
 
   # Calculate CIs for CIR and CID
-  z_val <- qnorm((1-conf.level)/2, lower.tail = FALSE)
+  z_val <- stats::qnorm((1-conf.level)/2, lower.tail = FALSE)
   dfs <- len_etl - 1
   lower_bound_cir <- exp(log(cir_mh) - (z_val * sqrt(var_cir_full)))
   upper_bound_cir <- exp(log(cir_mh) + (z_val * sqrt(var_cir_full)))
@@ -204,54 +220,52 @@ get_summary_ests_ci <- function(epi_table_list, conf.level) {
 
   # Summary CIR, CI, & homogeneity p-value
   test_stat_hom_cir <- sum((ln_cir - log(cir_mh))^2 / var_cir)
-  p_val_hom_cir <- pchisq(test_stat_hom_cir, df = dfs, lower.tail = FALSE)
-  output1 <- sprintf("Mantel-Haenszel summary CIR (%.0f%% confidence interval): %.4f (%.4f, %.4f)\n",
-                     (conf.level*100), round(cir_mh, 6),
-                     round(lower_bound_cir, 6), round(upper_bound_cir, 6))
-  cat(output1)
-
+  p_val_hom_cir <- stats::pchisq(test_stat_hom_cir, df = dfs, lower.tail = FALSE)
+  output1 <- paste0("Mantel-Haenszel summary CIR (", (conf.level*100),
+                    "% confidence interval): ", round(cir_mh, 5), " (",
+                    round(lower_bound_cir, 5), ", ", round(upper_bound_cir, 5), ")\n")
   if(p_val_hom_cir < 0.0001) {
-    output2 <- sprintf("Test for CIR homogeneity across strata: X^2 = %.4f (p %s with %d dof)\n",
-                       round(test_stat_hom_cir, 6), "< 0.0001", dfs)
+    output2 <- paste0("Test for CIR homogeneity across strata: X^2 = ",
+                      round(test_stat_hom_cir, 5), " (p < 0.0001 with ", dfs,
+                      " dof)\n")
   } else {
-    output2 <- sprintf("Test for CIR homogeneity across strata: X^2 = %.4f (p = %.4f with %d dof)\n",
-                       round(test_stat_hom_cir, 6), round(p_val_hom_cir, 6), dfs)
+    output2 <- paste0("Test for CIR homogeneity across strata: X^2 = ",
+                      round(test_stat_hom_cir, 5), " (p = ", round(p_val_hom_cir, 5),
+                      " with ", dfs, " dof)\n")
   }
-  cat(output2)
-  cat("\n")
 
   # Summary CID, CI, & homogeneity p-value
   test_stat_hom_cid <- sum((cid - cid_mh)^2 / var_cid)
-  p_val_hom_cid <- pchisq(test_stat_hom_cid, df = dfs, lower.tail = FALSE)
-  output3 <- sprintf("Mantel-Haenszel summary CID (%.0f%% confidence interval): %.4f (%.4f, %.4f)\n",
-                     (conf.level*100), round(cid_mh, 6),
-                     round(lower_bound_cid, 6), round(upper_bound_cid, 6))
-  cat(output3)
+  p_val_hom_cid <- stats::pchisq(test_stat_hom_cid, df = dfs, lower.tail = FALSE)
+  output3 <- paste0("Mantel-Haenszel summary CID (", (conf.level*100),
+                    "% confidence interval): ", round(cid_mh, 5), " (",
+                    round(lower_bound_cid, 5), ", ", round(upper_bound_cid, 5), ")\n")
 
   if(p_val_hom_cid < 0.0001) {
-    output4 <- sprintf("Test for CID homogeneity across strata: X^2 = %.4f (p %s with %d dof)\n",
-                       round(test_stat_hom_cid, 6), "< 0.0001", dfs)
+    output4 <- paste0("Test for CID homogeneity across strata: X^2 = ",
+                      round(test_stat_hom_cid, 5), " (p < 0.0001 with ", dfs,
+                      " dof)\n")
   } else {
-    output4 <- sprintf("Test for CID homogeneity across strata: X^2 = %.4f (p = %.4f with %d dof)\n",
-                       round(test_stat_hom_cid, 6),
-                       round(p_val_hom_cid, 6), dfs)
+    output4 <- paste0("Test for CID homogeneity across strata: X^2 = ",
+                      round(test_stat_hom_cid, 5), " (p = ", round(p_val_hom_cid, 5),
+                      " with ", dfs, " dof)\n")
   }
-  cat(output4)
-  cat("\n")
 
   # Test of association
   test_stat_assoc <- (x_sum - ev_x0_sum)^2 / var_x0_sum
-  p_val_assoc <- pchisq(test_stat_assoc, df = 1, lower.tail = FALSE)
+  p_val_assoc <- stats::pchisq(test_stat_assoc, df = 1, lower.tail = FALSE)
   if(p_val_assoc < 0.0001) {
-    output5 <- sprintf("Test for summary exposure-outcome association: X^2 = %.4f (p %s with 1 dof)\n",
-                       round(test_stat_assoc, 6), "< 0.0001")
+    output5 <- paste0("Test for summary exposure-outcome association: X^2 = ",
+                      round(test_stat_assoc, 5), " (p < 0.0001 with 1 dof)\n")
   } else {
-    output5 <- sprintf("Test for summary exposure-outcome association: X^2 = %.4f (p = %.4f with 1 dof)\n",
-                       round(test_stat_assoc, 6), round(p_val_assoc, 6))
+    output5 <- paste0("Test for summary exposure-outcome association: X^2 = ",
+                      round(test_stat_assoc, 5), " (p = ", round(p_val_assoc, 5),
+                      " with 1 dof)\n")
   }
-  cat(output5)
+  return(c(output1, output2, "\n", output3, output4, "\n", output5))
 }
 
+# Internal, does math for incidence rate data
 get_summary_ests_ir <- function(epi_table_list, conf.level) {
   len_etl <- length(epi_table_list)
   # Get MH IRR and IRD
@@ -317,61 +331,56 @@ get_summary_ests_ir <- function(epi_table_list, conf.level) {
   var_ird_full <- numer_var_ird / denom_var_ird^2
 
   # Calculate CIs for IRR and IRD
-  z_val <- qnorm((1-conf.level)/2, lower.tail = FALSE)
+  z_val <- stats::qnorm((1-conf.level)/2, lower.tail = FALSE)
   dfs <- len_etl - 1
   lower_bound_irr <- exp(log(irr_mh) - (z_val * sqrt(var_irr_full)))
   upper_bound_irr <- exp(log(irr_mh) + (z_val * sqrt(var_irr_full)))
   lower_bound_ird <- ird_mh - (z_val * sqrt(var_ird_full))
   upper_bound_ird <- ird_mh + (z_val * sqrt(var_ird_full))
 
-  # Summary CIR, CI, & homogeneity p-value
+  # Summary IRR, CI, & homogeneity p-value
   test_stat_hom_irr <- sum((ln_irr - log(irr_mh))^2 / var_irr)
-  p_val_hom_irr <- pchisq(test_stat_hom_irr, df = dfs, lower.tail = FALSE)
-  output1 <- sprintf("Mantel-Haenszel summary IRR (%.0f%% confidence interval): %.4f (%.4f, %.4f)\n",
-                     (conf.level*100), round(irr_mh, 6),
-                     round(lower_bound_irr, 6), round(upper_bound_irr, 6))
-  cat(output1)
-
+  p_val_hom_irr <- stats::pchisq(test_stat_hom_irr, df = dfs, lower.tail = FALSE)
+  output1 <- paste0("Mantel-Haenszel summary IRR (", (conf.level*100),
+                    "% confidence interval): ", round(irr_mh, 5), " (",
+                    round(lower_bound_irr, 5), ", ", round(upper_bound_irr, 5), ")\n")
   if(p_val_hom_irr < 0.0001) {
-    output2 <- sprintf("Test for IRR homogeneity across strata: X^2 = %.4f (p %s with %d dof)\n",
-                       round(test_stat_hom_irr, 6), "< 0.0001", dfs)
+    output2 <- paste0("Test for IRR homogeneity across strata: X^2 = ",
+                      round(test_stat_hom_irr, 5), " (p < 0.0001 with ", dfs,
+                      " dof)\n")
   } else {
-    output2 <- sprintf("Test for IRR homogeneity across strata: X^2 = %.4f (p = %.4f with %d dof)\n",
-                       round(test_stat_hom_irr, 6),
-                       round(p_val_hom_irr, 6), dfs)
+    output2 <- paste0("Test for IRR homogeneity across strata: X^2 = ",
+                      round(test_stat_hom_irr, 5), " (p = ", round(p_val_hom_irr, 5),
+                      " with ", dfs, " dof)\n")
   }
-  cat(output2)
-  cat("\n")
 
-  # Summary CID, CI, & homogeneity p-value
+  # Summary IRD, CI, & homogeneity p-value
   test_stat_hom_ird <- sum((ird - ird_mh)^2 / var_ird)
-  p_val_hom_ird <- pchisq(test_stat_hom_ird, df = dfs, lower.tail = FALSE)
-  output3 <- sprintf("Mantel-Haenszel summary IRD (%.0f%% confidence interval): %.4f (%.4f, %.4f)\n",
-                     (conf.level*100),
-                     round(ird_mh, 6),
-                     round(lower_bound_ird, 6), round(upper_bound_ird, 6))
-  cat(output3)
+  p_val_hom_ird <- stats::pchisq(test_stat_hom_ird, df = dfs, lower.tail = FALSE)
+  output3 <- paste0("Mantel-Haenszel summary IRD (", (conf.level*100),
+                    "% confidence interval): ", round(ird_mh, 5), " (",
+                    round(lower_bound_ird, 5), ", ", round(upper_bound_ird, 5), ")\n")
 
   if(p_val_hom_ird < 0.0001) {
-    output4 <- sprintf("Test for IRD homogeneity across strata: X^2 = %.4f (p %s with %d dof)\n",
-                       round(test_stat_hom_ird, 6), "< 0.0001", dfs)
+    output4 <- paste0("Test for IRD homogeneity across strata: X^2 = ",
+                      round(test_stat_hom_ird, 5), " (p < 0.0001 with ", dfs,
+                      " dof)\n")
   } else {
-    output4 <- sprintf("Test for IRD homogeneity across strata: X^2 = %.4f (p = %.4f with %d dof)\n",
-                       round(test_stat_hom_ird, 6), round(p_val_hom_ird, 6), dfs)
+    output4 <- paste0("Test for IRD homogeneity across strata: X^2 = ",
+                      round(test_stat_hom_ird, 5), " (p = ", round(p_val_hom_ird, 5),
+                      " with ", dfs, " dof)\n")
   }
-  cat(output4)
-  cat("\n")
 
   # Test of association
   test_stat_assoc <- (x_sum - ev_x0_sum)^2 / var_x0_sum
-  p_val_assoc <- pchisq(test_stat_assoc, df = 1, lower.tail = FALSE)
+  p_val_assoc <- stats::pchisq(test_stat_assoc, df = 1, lower.tail = FALSE)
   if(p_val_assoc < 0.0001) {
-    output5 <- sprintf("Test for summary exposure-outcome association: X^2 = %.4f (p %s with 1 dof)\n",
-                       round(test_stat_assoc, 6), "< 0.0001")
+    output5 <- paste0("Test for summary exposure-outcome association: X^2 = ",
+                      round(test_stat_assoc, 5), " (p < 0.0001 with 1 dof)\n")
   } else {
-    output5 <- sprintf("Test for summary exposure-outcome association: X^2 = %.4f (p = %.4f with 1 dof)\n",
-                       round(test_stat_assoc, 6), round(p_val_assoc, 6))
+    output5 <- paste0("Test for summary exposure-outcome association: X^2 = ",
+                      round(test_stat_assoc, 5), " (p = ", round(p_val_assoc, 5),
+                      " with 1 dof)\n")
   }
-  cat(output5)
-
+  return(c(output1, output2, "\n", output3, output4, "\n", output5))
 }
