@@ -82,10 +82,35 @@ epitab <- function(cases, exposed, time=NULL, strata=NULL,
   # THROW ERROR IF CONFIDENCE LEVEL IS NOT NUMERIC
   if(!is.numeric(conf.level)) cli::cli_abort(c("Confidence level must be a number between 0 and 1."))
 
-  if(anyNA(cases)) cli::cli_abort(c("There is at least 1 missing value in cases."))
-  if(anyNA(exposed)) cli::cli_abort(c("There is at least 1 missing value in exposures."))
-  if(!is.null(time) & anyNA(time)) cli::cli_abort(c("There is at least 1 missing value in person-time."))
-  if(!is.null(strata) & anyNA(strata)) cli::cli_abort(c("There is at least 1 missing value in strata."))
+  if(anyNA(cases)) {
+    nna_cases <- sum(is.na(cases))
+    cli::cli_warn(c("There is at least 1 missing value in cases.",
+                    "i" = "Removed {nna_cases} missing values from cases."))
+  }
+  if(anyNA(exposed)) {
+    nna_exposed <- sum(is.na(exposed))
+    cli::cli_warn(c("There is at least 1 missing value in exposure.",
+                    "i" = "Removed {nna_exposed} missing values from exposures."))
+  }
+  if(!is.null(time) & anyNA(time)) {
+    nna_time <- sum(is.na(time))
+    cli::cli_warn(c("There is at least 1 missing value in person-time.",
+                    "i" = "Removed {nna_time} missing values from person-time."))
+  }
+  if(!is.null(strata) & anyNA(strata)) {
+    nna_strata <- sum(is.na(strata))
+    cli::cli_warn(c("There is at least 1 missing value in strata.",
+                    "i" = "Removed {nna_strata} missing values from strata."))
+  }
+
+  na_idx <- (is.na(cases) | is.na(exposed))
+  if(!is.null(time)) na_idx <- na_idx | is.na(time)
+  if(!is.null(strata)) na_idx <- na_idx | is.na(strata)
+
+  cases <- cases[!na_idx]
+  exposed <- exposed[!na_idx]
+  if(!is.null(time)) time <- time[!na_idx]
+  if(!is.null(strata)) strata <- strata[!na_idx]
 
   # Manipulate time variable for easier code
   if(is.null(time)) time <- rep(NA, times = length(cases))
